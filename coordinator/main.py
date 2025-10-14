@@ -78,29 +78,20 @@ app.add_middleware(
 )
 
 
-# ==================== AUTHENTICATION ENDPOINTS ====================
+# Authentication
 
 @app.post("/api/auth/login", response_model=AuthResponse, tags=["Authentication"])
 async def login(request: LoginRequest):
-    """
-    Authenticate user with Firebase ID token
-    
-    The client should first authenticate with Firebase on the frontend,
-    then send the ID token to this endpoint for verification.
-    """
     try:
-        # Verify the Firebase token
         user_info = auth.verify_firebase_token(request.id_token)
-        
         logger.info(f"User logged in: {user_info.get('email')}")
         
         return AuthResponse(
-            access_token=request.id_token,  # Client will use this for subsequent requests
+            access_token=request.id_token,
             user_id=user_info.get("uid"),
             email=user_info.get("email", ""),
             message="Authentication successful"
         )
-        
     except HTTPException:
         raise
     except Exception as e:
@@ -108,28 +99,15 @@ async def login(request: LoginRequest):
         raise HTTPException(status_code=500, detail="Authentication failed")
 
 
-# ==================== FILE UPLOAD ENDPOINTS ====================
+# File Upload
 
 @app.post("/api/upload/init", response_model=UploadInitResponse, tags=["Upload"])
 async def initialize_upload(
     request: UploadInitRequest,
     user: dict = Depends(auth.require_auth)
 ):
-    """
-    Initialize a file upload
-    
-    This endpoint creates a file record and generates an upload plan.
-    The plan tells the client exactly where to upload each chunk.
-    
-    Flow:
-    1. Client sends filename and number of chunks
-    2. Coordinator creates file record
-    3. For each chunk, Coordinator selects nodes for replicas
-    4. Coordinator returns upload URLs for all chunks
-    5. Client uploads chunks in parallel to specified nodes
-    """
+    # Create file record and figure out where each chunk goes
     try:
-        # Generate unique file ID
         file_id = str(uuid.uuid4())
         
         logger.info(
@@ -137,7 +115,6 @@ async def initialize_upload(
             f"({request.num_chunks} chunks) for user {user.get('uid')}"
         )
         
-        # Create file record
         db.create_file_record(
             file_id=file_id,
             filename=request.filename,
@@ -145,18 +122,15 @@ async def initialize_upload(
             user_id=user.get("uid")
         )
         
-        # Generate upload plan for each chunk
         upload_plan = {}
         
         for chunk_index in range(request.num_chunks):
-            # Generate unique chunk ID
             chunk_id = f"{file_id}_chunk_{chunk_index}"
             
             try:
-                # Select nodes for this chunk's replicas
+                # Pick nodes for this chunk
                 selected_nodes = node_manager.select_nodes_for_replica()
                 
-                # Create chunk record
                 db.create_chunk_record(
                     chunk_id=chunk_id,
                     file_id=file_id,
@@ -164,10 +138,9 @@ async def initialize_upload(
                     replica_locations=selected_nodes
                 )
                 
-                # Add chunk to file's chunk list
                 db.add_chunk_to_file(file_id, chunk_id)
                 
-                # Build upload URLs for this chunk
+                # Build URLs where client should upload this chunk
                 upload_urls = [
                     f"{node_addr}/chunks/{chunk_id}"
                     for node_addr in selected_nodes
@@ -176,13 +149,9 @@ async def initialize_upload(
                 upload_plan[chunk_id] = upload_urls
                 
             except ValueError as e:
-                # Not enough nodes available
                 logger.error(f"Failed to select nodes for chunk {chunk_index}: {str(e)}")
                 db.update_file_status(file_id, "FAILED")
-                raise HTTPException(
-                    status_code=503,
-                    detail=str(e)
-                )
+                raise HTTPException(status_code=503, detail=str(e))
         
         logger.info(f"Upload plan created for file {file_id} with {len(upload_plan)} chunks")
         
@@ -204,23 +173,16 @@ async def complete_upload(
     request: UploadCompleteRequest,
     user: dict = Depends(auth.require_auth)
 ):
-    """
-    Mark a file upload as complete
-    
-    Client calls this after successfully uploading all chunks.
-    Coordinator updates the file status to UPLOADED.
-    """
+    # Mark upload as done
     try:
         file_record = db.get_file(request.file_id)
         
         if not file_record:
             raise HTTPException(status_code=404, detail="File not found")
         
-        # Verify file belongs to user
         if file_record["user_id"] != user.get("uid"):
             raise HTTPException(status_code=403, detail="Access denied")
         
-        # Update file status
         db.update_file_status(request.file_id, "UPLOADED")
         
         logger.info(f"Upload completed for file {request.file_id}: {file_record['filename']}")
@@ -237,57 +199,40 @@ async def complete_upload(
         raise HTTPException(status_code=500, detail="Failed to complete upload")
 
 
-# ==================== FILE DOWNLOAD ENDPOINTS ====================
+# File Download
 
 @app.get("/api/download/info/{file_id}", response_model=DownloadInfoResponse, tags=["Download"])
 async def get_download_info(
     file_id: str,
     user: dict = Depends(auth.require_auth)
 ):
-    """
-    Get download information for a file
-    
-    Returns an ordered list of URLs where the client can download each chunk.
-    The client should download chunks in order, decrypt them, and reassemble the file.
-    
-    Flow:
-    1. Client requests download info for a file
-    2. Coordinator verifies file exists and user has access
-    3. Coordinator finds a healthy node for each chunk
-    4. Coordinator returns ordered list of download URLs
-    5. Client downloads chunks in order and reassembles file
-    """
+    # Tell client where to download each chunk
     try:
-        # Get file metadata
         file_record = db.get_file(file_id)
         
         if not file_record:
             raise HTTPException(status_code=404, detail="File not found")
         
-        # Verify file belongs to user
         if file_record["user_id"] != user.get("uid"):
             raise HTTPException(status_code=403, detail="Access denied")
         
-        # Check if file upload is complete
         if file_record["status"] != "UPLOADED":
             raise HTTPException(
                 status_code=400,
                 detail=f"File is not ready for download. Status: {file_record['status']}"
             )
         
-        # Get all chunks for this file (sorted by chunk_index)
         chunks = db.get_chunks_for_file(file_id)
         
         if not chunks:
             raise HTTPException(status_code=404, detail="No chunks found for file")
         
-        # Build download URLs
         download_urls = []
         
         for chunk in chunks:
             chunk_id = chunk["chunk_id"]
             
-            # Select one healthy node that has this chunk
+            # Find a healthy node that has this chunk
             node_addr = node_manager.select_node_for_download(chunk_id)
             
             if not node_addr:
@@ -297,7 +242,6 @@ async def get_download_info(
                     detail=f"Chunk {chunk['chunk_index']} is currently unavailable"
                 )
             
-            # Build download URL
             download_url = f"{node_addr}/chunks/{chunk_id}"
             download_urls.append(download_url)
         
@@ -321,18 +265,15 @@ async def get_download_info(
         raise HTTPException(status_code=500, detail="Failed to get download information")
 
 
-# ==================== FILE MANAGEMENT ENDPOINTS ====================
+# File Management
 
 @app.get("/api/files", response_model=FileListResponse, tags=["Files"])
 async def list_files(user: dict = Depends(auth.require_auth)):
-    """
-    List all files owned by the authenticated user
-    """
+    # List all files for this user
     try:
         user_id = user.get("uid")
         files = db.get_all_files(user_id=user_id)
         
-        # Format file information
         file_list = [
             {
                 "file_id": f["file_id"],
@@ -356,24 +297,16 @@ async def list_files(user: dict = Depends(auth.require_auth)):
 
 @app.delete("/api/files/{file_id}", response_model=SuccessResponse, tags=["Files"])
 async def delete_file(file_id: str, user: dict = Depends(auth.require_auth)):
-    """
-    Delete a file and all its chunks
-    
-    This removes the metadata from the Coordinator.
-    Note: Actual chunk deletion from Storage Nodes should be implemented
-    as a background cleanup task for production systems.
-    """
+    # Delete file and its chunks
     try:
         file_record = db.get_file(file_id)
         
         if not file_record:
             raise HTTPException(status_code=404, detail="File not found")
         
-        # Verify file belongs to user
         if file_record["user_id"] != user.get("uid"):
             raise HTTPException(status_code=403, detail="Access denied")
         
-        # Delete file and all its chunks from metadata
         success = db.delete_file(file_id)
         
         if not success:
@@ -393,14 +326,11 @@ async def delete_file(file_id: str, user: dict = Depends(auth.require_auth)):
         raise HTTPException(status_code=500, detail="Failed to delete file")
 
 
-# ==================== SYSTEM STATUS ENDPOINTS ====================
+# System Status
 
 @app.get("/api/system/stats", response_model=SystemStatsResponse, tags=["System"])
 async def get_system_stats(user: dict = Depends(auth.require_auth)):
-    """
-    Get system statistics and node status
-    Useful for monitoring and administration
-    """
+    # Get stats about nodes and files
     try:
         stats = db.get_system_stats()
         nodes = node_manager.get_node_statistics()
@@ -417,9 +347,6 @@ async def get_system_stats(user: dict = Depends(auth.require_auth)):
 
 @app.get("/health", tags=["System"])
 async def health_check():
-    """
-    Coordinator health check
-    """
     return {
         "status": "ok",
         "service": "NovaDrive Coordinator",
@@ -429,9 +356,6 @@ async def health_check():
 
 @app.get("/", tags=["System"])
 async def root():
-    """
-    Root endpoint with service information
-    """
     return {
         "service": "NovaDrive Coordinator",
         "version": "1.0.0",

@@ -39,9 +39,35 @@ View all nodes and their status:
 
 This shows you:
     - Which nodes are online/offline
-    - How much storage each node is using
+    - How much storage each node is using (in GB)
     - How many chunks on each node
     - Total files in system
+
+Example output:
+    {
+      "stats": {
+        "total_files": 25,
+        "total_chunks": 150,
+        "total_nodes": 3,
+        "online_nodes": 3
+      },
+      "nodes": [
+        {
+          "node_id": "node1",
+          "address": "http://192.168.1.102:8001",
+          "status": "ONLINE",
+          "storage_used_gb": 12.5,
+          "chunk_count": 48
+        },
+        ...
+      ]
+    }
+
+Watch node health in real-time (Windows):
+    while ($true) { curl http://localhost:8000/api/system/stats -H "Authorization: Bearer dev_token" | ConvertFrom-Json | ConvertTo-Json -Depth 5; Start-Sleep -Seconds 5; Clear-Host }
+
+Watch node health in real-time (Linux/Mac):
+    watch -n 5 'curl -s http://localhost:8000/api/system/stats -H "Authorization: Bearer dev_token" | jq'
 
 ================================================================================
 WHAT IT DOES
