@@ -1,60 +1,117 @@
-================================================================================
+# Storage Node================================================================================
+
                            NOVADRIVE STORAGE NODE
-================================================================================
 
-OVERVIEW
+Worker node that stores encrypted file chunks. Simple, stateless, and fast.================================================================================
+
+
+
+## SetupOVERVIEW
+
 --------------------------------------------------------------------------------
-The Storage Node is a worker component in the NovaDrive distributed file 
-storage system. Each node runs independently on a separate machine and stores 
-encrypted data chunks in its local filesystem.
 
-Storage Nodes are simple by design: they store, retrieve, and delete chunks 
+```bashThe Storage Node is a worker component in the NovaDrive distributed file 
+
+pip install -r requirements.txtstorage system. Each node runs independently on a separate machine and stores 
+
+```encrypted data chunks in its local filesystem.
+
+
+
+## RunStorage Nodes are simple by design: they store, retrieve, and delete chunks 
+
 on command. They know nothing about files, users, or the system's metadata.
-All intelligence resides in the Coordinator.
 
-================================================================================
+```bashAll intelligence resides in the Coordinator.
+
+python main.py --node-id node1 --port 8001
+
+```================================================================================
+
 FEATURES
-================================================================================
 
-1. Chunk Storage
-   - Store encrypted binary chunks (PUT /chunks/{chunk_id})
-   - Retrieve chunks (GET /chunks/{chunk_id})
-   - Delete chunks (DELETE /chunks/{chunk_id})
+Or use environment variables:================================================================================
 
-2. Health Monitoring
+```bash
+
+export NODE_ID=node11. Chunk Storage
+
+export PORT=8001   - Store encrypted binary chunks (PUT /chunks/{chunk_id})
+
+python main.py   - Retrieve chunks (GET /chunks/{chunk_id})
+
+```   - Delete chunks (DELETE /chunks/{chunk_id})
+
+
+
+## Multiple Nodes2. Health Monitoring
+
    - Report operational status (GET /health)
-   - Provide storage metrics: disk space, chunk count, utilization
+
+Run 3 instances (on different machines or same machine):   - Provide storage metrics: disk space, chunk count, utilization
+
    - Coordinator uses this for node selection and failure detection
 
-3. Self-Healing via Replication
-   - Replicate chunks to other nodes (POST /replicate)
+```bash
+
+# Terminal 13. Self-Healing via Replication
+
+python main.py --node-id node1 --port 8001   - Replicate chunks to other nodes (POST /replicate)
+
    - Maintains data redundancy when nodes fail
-   - Replication factor: 2 (each chunk stored on 2 nodes)
+
+# Terminal 2   - Replication factor: 2 (each chunk stored on 2 nodes)
+
+python main.py --node-id node2 --port 8001
 
 4. Storage Limit Configuration
-   - Set maximum storage per node (default: unlimited)
-   - Node rejects new chunks when limit reached
-   - Helps balance storage across network
 
-================================================================================
+# Terminal 3   - Set maximum storage per node (default: unlimited)
+
+python main.py --node-id node3 --port 8001   - Node rejects new chunks when limit reached
+
+```   - Helps balance storage across network
+
+
+
+## What It Does================================================================================
+
 API ENDPOINTS
-================================================================================
 
-PUT /chunks/{chunk_id}
-    Store encrypted chunk data
-    Body: Binary data (application/octet-stream)
-    Returns: {status, chunk_id, size_bytes}
+- Stores chunks as files in `/chunks` folder================================================================================
+
+- Accepts chunk uploads via PUT
+
+- Serves chunk downloads via GETPUT /chunks/{chunk_id}
+
+- Deletes chunks via DELETE    Store encrypted chunk data
+
+- Replicates chunks to other nodes    Body: Binary data (application/octet-stream)
+
+- Reports health status    Returns: {status, chunk_id, size_bytes}
+
+- Tracks storage usage
 
 GET /chunks/{chunk_id}
-    Retrieve chunk by ID
+
+## Endpoints    Retrieve chunk by ID
+
     Returns: Binary data stream
 
-DELETE /chunks/{chunk_id}
-    Delete chunk from storage
-    Returns: {status, chunk_id}
+- `PUT /chunks/{chunk_id}` - Store chunk
+
+- `GET /chunks/{chunk_id}` - Download chunkDELETE /chunks/{chunk_id}
+
+- `DELETE /chunks/{chunk_id}` - Delete chunk    Delete chunk from storage
+
+- `POST /replicate` - Copy chunk from another node    Returns: {status, chunk_id}
+
+- `GET /health` - Node status and metrics
 
 GET /health
-    Node health check with metrics
+
+No database needed. All chunks stored as files.    Node health check with metrics
+
     Returns: {status: "ok", metrics: {...}}
 
 POST /replicate

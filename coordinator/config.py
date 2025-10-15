@@ -23,6 +23,5 @@ HEALTH_CHECK_TIMEOUT = 5    # seconds to wait for node response
 COORDINATOR_HOST = "0.0.0.0"
 COORDINATOR_PORT = 8000
 
-# Firebase auth (optional, leave as-is for dev mode)
-FIREBASE_CREDENTIALS_PATH = "firebase-credentials.json"
-FIREBASE_API_KEY = "your-firebase-api-key"
+# Firebase auth
+FIREBASE_CREDENTIALS_PATH = "novadrive-0-firebase-adminsdk-fbsvc-61453ec992.json"
