@@ -1,147 +1,77 @@
-import { useState, useEffect } from 'react';import { useState } from 'react';import { useState } from 'react'
-
+import { useState, useEffect } from 'react';
 import { LogOut } from 'lucide-react';
 
-import Login from './components/Login';import FileUpload from './components/FileUpload';import reactLogo from './assets/react.svg'
-
+import Login from './components/Login';
 import FileUpload from './components/FileUpload';
-
-import FileList from './components/FileList';import FileList from './components/FileList';import viteLogo from '/vite.svg'
-
+import FileList from './components/FileList';
 import SystemMonitor from './components/SystemMonitor';
-
-import { onAuthChange, signOut } from './services/auth';import SystemMonitor from './components/SystemMonitor';import './App.css'
-
-import './App.css';
+import { onAuthChange, signOut } from './services/auth';
 
 import './App.css';
 
 function App() {
-
-  const [user, setUser] = useState(null);function App() {
-
+  const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  const [refreshTrigger, setRefreshTrigger] = useState(0);function App() {  const [count, setCount] = useState(0)
-
-
-
-  useEffect(() => {  const [refreshTrigger, setRefreshTrigger] = useState(0);
-
+  useEffect(() => {
     // Listen for auth state changes
-
-    const unsubscribe = onAuthChange(async (firebaseUser) => {  return (
-
+    const unsubscribe = onAuthChange(async (firebaseUser) => {
       if (firebaseUser) {
-
-        // Update token in localStorage  const handleUploadComplete = () => {    <>
-
+        // Update token in localStorage
         const token = await firebaseUser.getIdToken();
-
-        localStorage.setItem('auth_token', token);    setRefreshTrigger(prev => prev + 1);      <div>
-
+        localStorage.setItem('auth_token', token);
         setUser(firebaseUser);
-
-      } else {  };        <a href="https://vite.dev" target="_blank">
-
+      } else {
         localStorage.removeItem('auth_token');
-
-        setUser(null);          <img src={viteLogo} className="logo" alt="Vite logo" />
-
+        setUser(null);
       }
-
-      setLoading(false);  return (        </a>
-
+      setLoading(false);
     });
 
-    <div className="app">        <a href="https://react.dev" target="_blank">
-
     return () => unsubscribe();
+  }, []);
 
-  }, []);      <header className="header">          <img src={reactLogo} className="logo react" alt="React logo" />
-
-
-
-  const handleLoginSuccess = (firebaseUser) => {        <h1>NovaDrive</h1>        </a>
-
+  const handleLoginSuccess = (firebaseUser) => {
     setUser(firebaseUser);
-
-  };        <p>Distributed File Storage</p>      </div>
-
-
-
-  const handleLogout = async () => {      </header>      <h1>Vite + React</h1>
-
-    try {
-
-      await signOut();      <div className="card">
-
-      setUser(null);
-
-    } catch (error) {      <main className="main">        <button onClick={() => setCount((count) => count + 1)}>
-
-      console.error('Logout failed:', error);
-
-    }        <div className="grid">          count is {count}
-
   };
 
-          <div className="col-left">        </button>
+  const handleLogout = async () => {
+    try {
+      await signOut();
+      setUser(null);
+    } catch (error) {
+      console.error('Logout failed:', error);
+    }
+  };
 
   const handleUploadComplete = () => {
-
-    setRefreshTrigger(prev => prev + 1);            <FileUpload onUploadComplete={handleUploadComplete} />        <p>
-
+    setRefreshTrigger(prev => prev + 1);
   };
 
-            <FileList refreshTrigger={refreshTrigger} />          Edit <code>src/App.jsx</code> and save to test HMR
-
   if (loading) {
-
-    return (          </div>        </p>
-
+    return (
       <div className="app">
-
-        <div style={{                 </div>
-
+        <div style={{
           display: 'flex', 
-
-          alignItems: 'center',           <div className="col-right">      <p className="read-the-docs">
-
+          alignItems: 'center',
           justifyContent: 'center', 
-
-          minHeight: '100vh',            <SystemMonitor />        Click on the Vite and React logos to learn more
-
+          minHeight: '100vh',
           color: 'white',
-
-          fontSize: '1.2rem'          </div>      </p>
-
+          fontSize: '1.2rem'
         }}>
-
-          Loading...        </div>    </>
-
+          Loading...
         </div>
-
-      </div>      </main>  )
-
+      </div>
     );
+  }
 
-  }    </div>}
-
-
-
-  if (!user) {  );
-
+  if (!user) {
     return <Login onLoginSuccess={handleLoginSuccess} />;
-
-  }}export default App
-
-
+  }
 
   return (
-
-    <div className="app">export default App;
-
+    <div className="app">
       <header className="header">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', maxWidth: '1400px', margin: '0 auto' }}>
           <div>

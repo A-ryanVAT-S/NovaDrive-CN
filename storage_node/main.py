@@ -11,7 +11,9 @@ A node that:
 
 from fastapi import FastAPI, File, UploadFile, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from contextlib import asynccontextmanager
 import os
 import shutil
 import httpx
@@ -22,7 +24,6 @@ from typing import Optional
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-app = FastAPI(title="NovaDrive Storage Node")
 CHUNK_DIR = "chunks"
 
 class ReplicateRequest(BaseModel):
@@ -30,14 +31,28 @@ class ReplicateRequest(BaseModel):
     destination_address: str
 
 
-# create chunk directory at startup
-@app.on_event("startup")
-async def startup_event():
+# create chunk directory at startup using lifespan
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup
     if not os.path.exists(CHUNK_DIR):
         os.makedirs(CHUNK_DIR)
         logger.info(f"Created chunks directory: {os.path.abspath(CHUNK_DIR)}")
     else:
         logger.info(f"Chunks directory found: {os.path.abspath(CHUNK_DIR)}")
+    yield
+    # Shutdown (cleanup code can go here if needed)
+
+app = FastAPI(title="NovaDrive Storage Node", lifespan=lifespan)
+
+# Add CORS middleware to allow browser uploads
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 # store a chunk
@@ -136,3 +151,18 @@ async def root():
         "status": "running",
         "chunk_count": chunk_count,
     }
+
+if __name__ == "__main__":
+    import argparse
+    import uvicorn
+    
+    parser = argparse.ArgumentParser(description="NovaDrive Storage Node")
+    parser.add_argument("--node-id", type=str, required=True, help="Unique node identifier")
+    parser.add_argument("--port", type=int, required=True, help="Port to run the storage node on")
+    parser.add_argument("--host", type=str, default="0.0.0.0", help="Host to bind to (default: 0.0.0.0)")
+    
+    args = parser.parse_args()
+    
+    logger.info(f"Starting NovaDrive Storage Node '{args.node_id}' on {args.host}:{args.port}")
+    
+    uvicorn.run(app, host=args.host, port=args.port)

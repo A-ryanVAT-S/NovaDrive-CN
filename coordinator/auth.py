@@ -14,7 +14,7 @@ except ImportError:
     FIREBASE_AVAILABLE = False
     logging.warning("Firebase not installed. Auth disabled.")
 
-from . import config
+import config
 
 logger = logging.getLogger(__name__)
 

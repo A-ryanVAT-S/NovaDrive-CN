@@ -53,7 +53,7 @@ Distributed file storage system with automatic replication, self-healing, and Fi
 - Node.js 16+
 - Firebase account (for authentication)
 
-### 1. Storage Nodes
+### 1. Storage Nodess
 
 Start 3 nodes on different machines (or same machine with different ports):
 
@@ -65,10 +65,10 @@ pip install -r requirements.txt
 python main.py --node-id node1 --port 8001
 
 # Node 2 (different terminal/machine)
-python main.py --node-id node2 --port 8001
+python main.py --node-id node2 --port 8002
 
 # Node 3 (different terminal/machine)
-python main.py --node-id node3 --port 8001
+python main.py --node-id node3 --port 8003
 ```
 
 ### 2. Coordinator
@@ -80,6 +80,7 @@ pip install -r requirements.txt
 # Edit config.py with your node IPs
 # STORAGE_NODE_ADDRESSES = ["http://192.168.1.102:8001", ...]
 
+# Run the coordinator
 uvicorn main:app --host 0.0.0.0 --port 8000
 ```
 

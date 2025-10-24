@@ -10,11 +10,11 @@ from typing import List
 from fastapi import FastAPI, HTTPException, Depends, status
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import config
-from . import database as db
-from . import node_manager
-from . import auth
-from .models import (
+import config
+import database as db
+import node_manager
+import auth
+from models import (
     UploadInitRequest,
     UploadCompleteRequest,
     LoginRequest,

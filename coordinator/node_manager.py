@@ -7,8 +7,8 @@ import httpx
 import logging
 from typing import List, Optional
 
-from . import database as db
-from . import config
+import database as db
+import config
 
 logger = logging.getLogger(__name__)
 
